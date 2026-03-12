@@ -125,11 +125,20 @@ function Write-Tree {
         $i++
         $lastItem = ($i -eq $count)
         
-        $marker = if ($lastItem) { '\-- ' } else { '+-- ' }
+        # Dùng ký tự Unicode Box Drawing để không bị lỗi bảng Markdown (Thay vì |, +--)
+        $marker = if ($lastItem) { '└── ' } else { '├── ' }
         $sizeGB = [math]::Round($item.Size / 1GB, 2)
         
-        # Ghi log Markdown
-        $line = '{0}{1}**{2}** ({3} GB)' -f $Indent, $marker, $item.Name, $sizeGB
+        # Ghi log Markdown dạng bảng
+        # Thay thế khoảng trắng bằng &nbsp; để giữ cấu trúc thụt đầu dòng trong bảng Markdown
+        # Thay thế ký tự dọc ASCII (|) bằng Unicode (│) nếu có trong Indent cũ
+        $displayIndent = $Indent.Replace(' ', '&nbsp;').Replace('|', '│')
+        
+        # Định dạng cột Cấu trúc: Indent + Marker + Name
+        $colTree = '{0}{1}**{2}**' -f $displayIndent, $marker, $item.Name
+        
+        # Định dạng dòng bảng: | Cấu trúc | Dung lượng | Đường dẫn |
+        $line = '| {0} | {1} | {2} |' -f $colTree, $sizeGB, $item.FullName
         Write-Log -Content $line
 
         # THU THẬP DATA CHO JSON
@@ -143,7 +152,7 @@ function Write-Tree {
             $script:JsonData.FolderStructure += $folderObj
         }
 
-        if ($lastItem) { $nextIndent = '    ' } else { $nextIndent = '|   ' }
+        if ($lastItem) { $nextIndent = '    ' } else { $nextIndent = '│   ' }
         $newIndent = $Indent + $nextIndent
 
         Write-Tree -Path $item.FullName -CurrentDepth ($CurrentDepth + 1) -LimitDepth $LimitDepth -Indent $newIndent -IsLast $lastItem
@@ -223,6 +232,10 @@ Write-Log -Content '----------------------------------------'
 $logStruct = '### CAU TRUC THU MUC (Chi hien thi > {0} GB)' -f $MinSizeGB
 Write-Log -Content $logStruct
 
+# Khởi tạo Header Bảng Markdown
+Write-Log -Content '| Cau truc | Dung luong (GB) | Duong dan |'
+Write-Log -Content '| :--- | :---: | :--- |'
+
 # 1. Tính tổng
 Write-Host '[1/3] Dang tinh tong dung luong...' -ForegroundColor Green
 $rootSize = Get-FolderSizeFast -Path $ResolvedPath
@@ -230,7 +243,7 @@ $rootSizeGB = [math]::Round($rootSize / 1GB, 2)
 
 if ($JsonOutput) { $script:JsonData.Metadata.RootSizeGB = $rootSizeGB }
 
-$logRoot = '**{0}** ({1} GB)' -f $ResolvedPath, $rootSizeGB
+$logRoot = '| **{0}** | {1} | {2} |' -f $ResolvedPath, $rootSizeGB, $ResolvedPath
 Write-Log -Content $logRoot
 
 # 2. Vẽ cây
