@@ -4,3 +4,6 @@ tree_*.*
 
 FolderSizeManagerPy/
 FolderSizeManager/
+
+build/
+dist/
